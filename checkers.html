@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Checkers</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Courier+Prime&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --dark: #1a1208;
+    --mid: #3d2b1f;
+    --gold: #c9a84c;
+    --light-sq: #f0d9a0;
+    --dark-sq: #5c3317;
+    --red: #c0392b;
+    --black-light: #555;
+    --cream: #fdf6e3;
+  }
+
+  body {
+    background: var(--dark);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Courier Prime', monospace;
+    color: var(--cream);
+    background-image: radial-gradient(ellipse at 50% 0%, #3d2b1f 0%, #1a1208 70%);
+    padding: 20px;
+  }
+
+  h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(2rem, 5vw, 3.5rem);
+    font-weight: 900;
+    letter-spacing: 0.15em;
+    color: var(--gold);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+    text-shadow: 0 0 40px rgba(201,168,76,0.3);
+  }
+
+  .subtitle {
+    font-size: 0.8rem;
+    letter-spacing: 0.3em;
+    color: #7a6040;
+    text-transform: uppercase;
+    margin-bottom: 24px;
+  }
+
+  .game-container {
+    display: flex;
+    gap: 30px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .board-wrap {
+    position: relative;
+    padding: 16px;
+    background: var(--mid);
+    border: 3px solid var(--gold);
+    box-shadow: 0 0 60px rgba(0,0,0,0.8), inset 0 0 30px rgba(0,0,0,0.3);
+  }
+
+  .board-wrap::before {
+    content: '';
+    position: absolute;
+    inset: 6px;
+    border: 1px solid rgba(201,168,76,0.3);
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  #board {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    width: min(80vw, 480px);
+    height: min(80vw, 480px);
+    border: 2px solid #7a5030;
+  }
+
+  .cell {
+    position: relative;
+    cursor: default;
+    transition: background 0.15s;
+  }
+
+  .cell.light { background: var(--light-sq); }
+  .cell.dark { background: var(--dark-sq); }
+  .cell.dark:hover { background: #7a4a22; }
+  .cell.highlight { background: rgba(201,168,76,0.4) !important; box-shadow: inset 0 0 0 3px var(--gold); }
+  .cell.valid-move { background: rgba(39,174,96,0.35) !important; cursor: pointer; }
+  .cell.valid-move::after {
+    content: '';
+    position: absolute;
+    inset: 30%;
+    border-radius: 50%;
+    background: rgba(39,174,96,0.6);
+    z-index: 1;
+  }
+
+  .piece {
+    position: absolute;
+    top: 8%; left: 8%;
+    width: 84%; height: 84%;
+    border-radius: 50%;
+    cursor: pointer;
+    transition: transform 0.12s, box-shadow 0.12s;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .piece.red {
+    background: radial-gradient(circle at 35% 30%, #e74c3c, #922b21);
+    border: 2px solid #7b241c;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.5), inset 0 2px 4px rgba(255,255,255,0.2);
+  }
+
+  .piece.blk {
+    background: radial-gradient(circle at 35% 30%, #666, #1a1a1a);
+    border: 2px solid #111;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.5), inset 0 2px 4px rgba(255,255,255,0.15);
+  }
+
+  .piece.selected {
+    transform: scale(1.12) translateY(-4px);
+    box-shadow: 0 8px 16px rgba(0,0,0,0.6), 0 0 0 3px var(--gold);
+  }
+
+  .king-crown {
+    font-size: 80%;
+    line-height: 1;
+    color: var(--gold);
+    text-shadow: 0 1px 3px rgba(0,0,0,0.9);
+    pointer-events: none;
+    user-select: none;
+  }
+
+  .side-panel {
+    width: 200px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .panel-box {
+    background: var(--mid);
+    border: 1px solid rgba(201,168,76,0.3);
+    padding: 14px;
+  }
+
+  .panel-label {
+    font-size: 0.65rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 10px;
+  }
+
+  .status-text { font-size: 0.9rem; line-height: 1.5; color: var(--cream); }
+
+  .score-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  .score-row:last-child { border-bottom: none; }
+  .score-player { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; }
+  .score-pip { width: 14px; height: 14px; border-radius: 50%; }
+  .score-num { font-size: 1.4rem; font-family: 'Playfair Display', serif; color: var(--gold); }
+
+  .turn-indicator { display: flex; align-items: center; gap: 10px; }
+  .turn-pip { width: 18px; height: 18px; border-radius: 50%; transition: background 0.3s; }
+
+  .opt-group { display: flex; flex-direction: column; gap: 6px; }
+  .opt-row { display: flex; gap: 6px; }
+
+  .opt-btn {
+    flex: 1;
+    padding: 7px 4px;
+    background: transparent;
+    border: 1px solid rgba(201,168,76,0.3);
+    color: #9a8060;
+    font-family: 'Courier Prime', monospace;
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: center;
+  }
+  .opt-btn:hover { border-color: var(--gold); color: var(--gold); }
+  .opt-btn.active { background: rgba(201,168,76,0.15); border-color: var(--gold); color: var(--gold); }
+
+  .btn {
+    display: block;
+    width: 100%;
+    padding: 10px;
+    background: transparent;
+    border: 1px solid var(--gold);
+    color: var(--gold);
+    font-family: 'Courier Prime', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+  }
+  .btn:hover { background: var(--gold); color: var(--dark); }
+
+  /* Move picker */
+  #movePicker {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.75);
+    z-index: 50;
+    align-items: center;
+    justify-content: center;
+  }
+  #movePicker.show { display: flex; }
+  .move-picker-box {
+    background: var(--mid);
+    border: 2px solid var(--gold);
+    padding: 24px;
+    max-width: 340px;
+    width: 90%;
+    max-height: 80vh;
+    overflow-y: auto;
+  }
+  .move-picker-box h3 {
+    font-family: 'Playfair Display', serif;
+    color: var(--gold);
+    margin-bottom: 16px;
+    font-size: 1.2rem;
+  }
+  .move-option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 1px solid rgba(201,168,76,0.2);
+    margin-bottom: 8px;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+    font-size: 0.85rem;
+  }
+  .move-option:hover { background: rgba(201,168,76,0.12); border-color: var(--gold); }
+  .move-badge {
+    background: rgba(201,168,76,0.2);
+    color: var(--gold);
+    font-size: 0.68rem;
+    padding: 2px 6px;
+    white-space: nowrap;
+  }
+  .move-badge.jump { background: rgba(39,174,96,0.25); color: #5ddb8c; }
+  .cancel-btn {
+    margin-top: 8px;
+    width: 100%;
+    padding: 9px;
+    background: transparent;
+    border: 1px solid #7a6040;
+    color: #7a6040;
+    font-family: 'Courier Prime', monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .cancel-btn:hover { border-color: var(--cream); color: var(--cream); }
+
+  #overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+  }
+  #overlay.show { display: flex; }
+  #overlay h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: 3rem;
+    color: var(--gold);
+    margin-bottom: 16px;
+    text-align: center;
+  }
+  #overlay p { color: var(--cream); margin-bottom: 30px; letter-spacing: 0.1em; }
+</style>
+</head>
+<body>
+
+<h1>Checkers</h1>
+<p class="subtitle">You vs. The Machine</p>
+
+<div class="game-container">
+  <div class="side-panel">
+
+    <div class="panel-box">
+      <div class="panel-label">Turn</div>
+      <div class="turn-indicator">
+        <div class="turn-pip" id="turnPip"></div>
+        <div class="status-text" id="statusText">Your move</div>
+      </div>
+    </div>
+
+    <div class="panel-box">
+      <div class="panel-label">Pieces</div>
+      <div class="score-row">
+        <div class="score-player">
+          <div class="score-pip" id="yourPip"></div>
+          <span>You</span>
+        </div>
+        <div class="score-num" id="yourCount">12</div>
+      </div>
+      <div class="score-row">
+        <div class="score-player">
+          <div class="score-pip" id="botPip"></div>
+          <span>Bot</span>
+        </div>
+        <div class="score-num" id="botCount">12</div>
+      </div>
+    </div>
+
+    <div class="panel-box">
+      <div class="panel-label">Your Color</div>
+      <div class="opt-row">
+        <button class="opt-btn active" id="colorRed" onclick="setColor('red')">Red</button>
+        <button class="opt-btn" id="colorBlack" onclick="setColor('black')">Black</button>
+      </div>
+    </div>
+
+    <div class="panel-box">
+      <div class="panel-label">Difficulty</div>
+      <div class="opt-group">
+        <div class="opt-row">
+          <button class="opt-btn active" id="diffEasy" onclick="setDiff('easy')">Easy</button>
+          <button class="opt-btn" id="diffMedium" onclick="setDiff('medium')">Medium</button>
+        </div>
+        <div class="opt-row">
+          <button class="opt-btn" id="diffHard" onclick="setDiff('hard')">Hard</button>
+          <button class="opt-btn" id="diffExpert" onclick="setDiff('expert')">Expert</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-box">
+      <div class="panel-label">Move Style</div>
+      <div class="opt-row">
+        <button class="opt-btn active" id="modeClick" onclick="setMoveMode('click')">Click</button>
+        <button class="opt-btn" id="modeList" onclick="setMoveMode('list')">List</button>
+      </div>
+      <div style="font-size:0.62rem;color:#7a6040;margin-top:8px;line-height:1.5;">
+        Click: select piece, then square.<br>List: pick from a move menu.
+      </div>
+    </div>
+
+    <button class="btn" onclick="newGame()">New Game</button>
+  </div>
+
+  <div class="board-wrap">
+    <div id="board"></div>
+  </div>
+</div>
+
+<div id="movePicker">
+  <div class="move-picker-box">
+    <h3>Choose Your Move</h3>
+    <div id="moveList"></div>
+    <button class="cancel-btn" onclick="closePicker()">Cancel</button>
+  </div>
+</div>
+
+<div id="overlay">
+  <h2 id="overlayTitle">—</h2>
+  <p id="overlayMsg">—</p>
+  <button class="btn" style="width:180px" onclick="newGame()">Play Again</button>
+</div>
+
+<script>
+let board = [];
+let selected = null;
+let validMoves = [];
+let currentPlayer = 1; // 1=human, 2=bot
+let multiJump = null;
+let playerColor = 'red';
+let difficulty = 'easy';
+let moveMode = 'click';
+
+// Red: 1=man, 3=king. Black: 2=man, 4=king.
+// Red starts rows 5-7, Black starts rows 0-2.
+function isRed(v)  { return v===1||v===3; }
+function isBlack(v){ return v===2||v===4; }
+function isKing(v) { return v===3||v===4; }
+function isPlayerPiece(v){ return playerColor==='red'?isRed(v):isBlack(v); }
+function isBotPiece(v)   { return playerColor==='red'?isBlack(v):isRed(v); }
+function humanSide(){ return playerColor==='red'?1:2; }
+function botSide()  { return playerColor==='red'?2:1; }
+
+function diffDepth(){ return {easy:1,medium:3,hard:5,expert:7}[difficulty]; }
+
+function initBoard(){
+  board = Array.from({length:8},()=>Array(8).fill(0));
+  for(let r=0;r<3;r++) for(let c=0;c<8;c++) if((r+c)%2===1) board[r][c]=2;
+  for(let r=5;r<8;r++) for(let c=0;c<8;c++) if((r+c)%2===1) board[r][c]=1;
+}
+
+function getMovesForPiece(r,c,b){
+  const v=b[r][c]; if(!v) return [];
+  const dirs=[];
+  if(isRed(v)||isKing(v))   dirs.push([-1,-1],[-1,1]);
+  if(isBlack(v)||isKing(v)) dirs.push([1,-1],[1,1]);
+  const moves=[],jumps=[];
+  for(const [dr,dc] of dirs){
+    const nr=r+dr,nc=c+dc;
+    if(nr<0||nr>7||nc<0||nc>7) continue;
+    const nb=b[nr][nc];
+    if(nb===0){
+      moves.push({from:[r,c],to:[nr,nc],jump:null});
+    } else if((isRed(v)&&isBlack(nb))||(isBlack(v)&&isRed(nb))){
+      const jr=nr+dr,jc=nc+dc;
+      if(jr>=0&&jr<=7&&jc>=0&&jc<=7&&b[jr][jc]===0)
+        jumps.push({from:[r,c],to:[jr,jc],jump:[nr,nc]});
+    }
+  }
+  return jumps.length?jumps:moves;
+}
+
+function getAllMoves(side,b){
+  const isP=side===1?isRed:isBlack;
+  const all=[];
+  for(let r=0;r<8;r++) for(let c=0;c<8;c++)
+    if(isP(b[r][c])) all.push(...getMovesForPiece(r,c,b));
+  const jumps=all.filter(m=>m.jump);
+  return jumps.length?jumps:all;
+}
+
+function applyMove(m,b){
+  const nb=b.map(r=>[...r]);
+  const v=nb[m.from[0]][m.from[1]];
+  nb[m.to[0]][m.to[1]]=v;
+  nb[m.from[0]][m.from[1]]=0;
+  if(m.jump) nb[m.jump[0]][m.jump[1]]=0;
+  if(v===1&&m.to[0]===0) nb[m.to[0]][m.to[1]]=3;
+  if(v===2&&m.to[0]===7) nb[m.to[0]][m.to[1]]=4;
+  return nb;
+}
+
+function countPieces(b){
+  let red=0,blk=0;
+  for(let r=0;r<8;r++) for(let c=0;c<8;c++){
+    if(isRed(b[r][c]))red++; if(isBlack(b[r][c]))blk++;
+  }
+  return{red,blk};
+}
+
+function evaluate(b){
+  const bs=botSide(); let score=0;
+  for(let r=0;r<8;r++) for(let c=0;c<8;c++){
+    const v=b[r][c];
+    if(bs===2){
+      if(v===2) score+=3+(r*0.1); else if(v===4) score+=5;
+      else if(v===1) score-=(3-((7-r)*0.1)); else if(v===3) score-=5;
+    } else {
+      if(v===1) score+=(3+((7-r)*0.1)); else if(v===3) score+=5;
+      else if(v===2) score-=(3-(r*0.1)); else if(v===4) score-=5;
+    }
+  }
+  return score;
+}
+
+function minimax(b,depth,alpha,beta,maximizing){
+  const bs=botSide(),hs=humanSide();
+  const side=maximizing?bs:hs;
+  const moves=getAllMoves(side,b);
+  if(depth===0||moves.length===0) return evaluate(b);
+  if(maximizing){
+    let best=-Infinity;
+    for(const m of moves){
+      const nb=applyMove(m,b);
+      let val;
+      if(m.jump){
+        const more=getMovesForPiece(m.to[0],m.to[1],nb).filter(mm=>mm.jump);
+        val=more.length?minimax(nb,depth,alpha,beta,true):minimax(nb,depth-1,alpha,beta,false);
+      } else val=minimax(nb,depth-1,alpha,beta,false);
+      best=Math.max(best,val); alpha=Math.max(alpha,best);
+      if(beta<=alpha) break;
+    }
+    return best;
+  } else {
+    let best=Infinity;
+    for(const m of moves){
+      const nb=applyMove(m,b);
+      let val;
+      if(m.jump){
+        const more=getMovesForPiece(m.to[0],m.to[1],nb).filter(mm=>mm.jump);
+        val=more.length?minimax(nb,depth,alpha,beta,false):minimax(nb,depth-1,alpha,beta,true);
+      } else val=minimax(nb,depth-1,alpha,beta,true);
+      best=Math.min(best,val); beta=Math.min(beta,best);
+      if(beta<=alpha) break;
+    }
+    return best;
+  }
+}
+
+function botMove(){
+  const moves=getAllMoves(botSide(),board);
+  if(!moves.length){endGame('player');return;}
+  let bestMove;
+  if(difficulty==='easy'){
+    bestMove=moves[Math.floor(Math.random()*moves.length)];
+  } else {
+    let best=-Infinity; bestMove=moves[0];
+    for(const m of moves){
+      const nb=applyMove(m,board);
+      const val=minimax(nb,diffDepth(),-Infinity,Infinity,false);
+      if(val>best){best=val;bestMove=m;}
+    }
+  }
+  board=applyMove(bestMove,board);
+  if(bestMove.jump){
+    const more=getMovesForPiece(bestMove.to[0],bestMove.to[1],board).filter(m=>m.jump);
+    if(more.length){render();setTimeout(()=>botMultiJump(bestMove.to,more),500);return;}
+  }
+  currentPlayer=1;multiJump=null;render();checkGameOver();
+}
+
+function botMultiJump(pos,jumps){
+  let best=-Infinity,bestMove=jumps[0];
+  for(const m of jumps){const val=evaluate(applyMove(m,board));if(val>best){best=val;bestMove=m;}}
+  board=applyMove(bestMove,board);
+  const more=getMovesForPiece(bestMove.to[0],bestMove.to[1],board).filter(m=>m.jump);
+  render();
+  if(more.length) setTimeout(()=>botMultiJump(bestMove.to,more),500);
+  else{currentPlayer=1;multiJump=null;render();checkGameOver();}
+}
+
+function checkGameOver(){
+  const{red,blk}=countPieces(board);
+  if(red===0){endGame(playerColor==='red'?'bot':'player');return;}
+  if(blk===0){endGame(playerColor==='black'?'bot':'player');return;}
+  const side=currentPlayer===1?humanSide():botSide();
+  if(!getAllMoves(side,board).length) endGame(currentPlayer===1?'bot':'player');
+}
+
+function endGame(winner){
+  document.getElementById('overlayTitle').textContent=winner==='player'?'You Win!':'Bot Wins';
+  document.getElementById('overlayMsg').textContent=winner==='player'?'The machine has fallen.':'Better luck next time.';
+  document.getElementById('overlay').classList.add('show');
+}
+
+function handleCellClick(r,c){
+  if(currentPlayer!==1) return;
+  const v=board[r][c];
+
+  if(moveMode==='list'){
+    if(isPlayerPiece(v)){
+      const allM=getAllMoves(humanSide(),board);
+      const pm=allM.filter(m=>m.from[0]===r&&m.from[1]===c);
+      if(pm.length){selected=[r,c];validMoves=pm;render();showPicker(pm);}
+    } else if(!selected){
+      showPicker(getAllMoves(humanSide(),board));
+    }
+    return;
+  }
+
+  // click mode
+  if(multiJump){
+    const vm=validMoves.find(m=>m.to[0]===r&&m.to[1]===c);
+    if(vm){executePlayerMove(vm);}
+    return;
+  }
+  if(isPlayerPiece(v)){
+    const allM=getAllMoves(humanSide(),board);
+    const pm=allM.filter(m=>m.from[0]===r&&m.from[1]===c);
+    if(pm.length){selected=[r,c];validMoves=pm;render();}
+    return;
+  }
+  if(selected){
+    const vm=validMoves.find(m=>m.to[0]===r&&m.to[1]===c);
+    if(vm){executePlayerMove(vm);return;}
+    selected=null;validMoves=[];render();
+  }
+}
+
+function colLabel(c){return String.fromCharCode(65+c);}
+
+function showPicker(moves){
+  const list=document.getElementById('moveList');
+  list.innerHTML='';
+  moves.forEach(m=>{
+    const div=document.createElement('div');
+    div.className='move-option';
+    const badge=m.jump?`<span class="move-badge jump">Jump!</span>`:`<span class="move-badge">Move</span>`;
+    div.innerHTML=`${badge} <span>${colLabel(m.from[1])}${8-m.from[0]} → ${colLabel(m.to[1])}${8-m.to[0]}</span>`;
+    div.onclick=()=>{closePicker();executePlayerMove(m);};
+    list.appendChild(div);
+  });
+  document.getElementById('movePicker').classList.add('show');
+}
+
+function closePicker(){
+  document.getElementById('movePicker').classList.remove('show');
+}
+
+function executePlayerMove(m){
+  board=applyMove(m,board);
+  if(m.jump){
+    const more=getMovesForPiece(m.to[0],m.to[1],board).filter(mm=>mm.jump);
+    if(more.length){
+      selected=m.to;validMoves=more;multiJump=m.to;render();
+      if(moveMode==='list') showPicker(more);
+      return;
+    }
+  }
+  selected=null;validMoves=[];multiJump=null;
+  currentPlayer=2;render();checkGameOver();
+  setTimeout(botMove,400);
+}
+
+function render(){
+  const boardEl=document.getElementById('board');
+  boardEl.innerHTML='';
+  const allMoves=currentPlayer===1&&!multiJump?getAllMoves(humanSide(),board):[];
+
+  for(let r=0;r<8;r++){
+    for(let c=0;c<8;c++){
+      const cell=document.createElement('div');
+      cell.className='cell '+((r+c)%2===0?'light':'dark');
+      if((r+c)%2===1){
+        const v=board[r][c];
+        const isVM=validMoves.some(m=>m.to[0]===r&&m.to[1]===c);
+        const isSel=selected&&selected[0]===r&&selected[1]===c;
+        if(isVM) cell.classList.add('valid-move');
+        if(isSel) cell.classList.add('highlight');
+        if(v){
+          const piece=document.createElement('div');
+          piece.className='piece '+(isRed(v)?'red':'blk');
+          if(isSel) piece.classList.add('selected');
+          if(currentPlayer===1&&isPlayerPiece(v)){
+            const hasMoves=allMoves.some(m=>m.from[0]===r&&m.from[1]===c);
+            if(hasMoves||multiJump) piece.style.cursor='pointer';
+          }
+          if(isKing(v)){
+            const crown=document.createElement('span');
+            crown.className='king-crown';
+            crown.textContent='♛';
+            piece.appendChild(crown);
+          }
+          cell.appendChild(piece);
+        }
+        cell.addEventListener('click',()=>handleCellClick(r,c));
+      }
+      boardEl.appendChild(cell);
+    }
+  }
+
+  const{red,blk}=countPieces(board);
+  document.getElementById('yourCount').textContent=playerColor==='red'?red:blk;
+  document.getElementById('botCount').textContent=playerColor==='red'?blk:red;
+
+  const pip=document.getElementById('turnPip');
+  const status=document.getElementById('statusText');
+  const yourIsRed=playerColor==='red';
+  if(currentPlayer===1){
+    pip.style.background=yourIsRed?'#c0392b':'#555';
+    status.textContent=multiJump?'Jump again!':'Your move';
+  } else {
+    pip.style.background=yourIsRed?'#555':'#c0392b';
+    status.textContent='Bot thinking…';
+  }
+}
+
+function updatePips(){
+  const yourPip=document.getElementById('yourPip');
+  const botPip=document.getElementById('botPip');
+  yourPip.style.background=playerColor==='red'?'#c0392b':'#555';
+  botPip.style.background=playerColor==='red'?'#555':'#c0392b';
+}
+
+function setColor(c){
+  playerColor=c;
+  document.getElementById('colorRed').classList.toggle('active',c==='red');
+  document.getElementById('colorBlack').classList.toggle('active',c==='black');
+  updatePips();
+  newGame();
+}
+
+function setDiff(d){
+  difficulty=d;
+  ['easy','medium','hard','expert'].forEach(x=>{
+    document.getElementById('diff'+x.charAt(0).toUpperCase()+x.slice(1))?.classList.toggle('active',x===d);
+  });
+}
+
+function setMoveMode(m){
+  moveMode=m;
+  document.getElementById('modeClick').classList.toggle('active',m==='click');
+  document.getElementById('modeList').classList.toggle('active',m==='list');
+}
+
+function newGame(){
+  document.getElementById('overlay').classList.remove('show');
+  closePicker();
+  initBoard();
+  selected=null;validMoves=[];multiJump=null;
+  updatePips();
+  if(playerColor==='black'){
+    currentPlayer=2;render();setTimeout(botMove,600);
+  } else {
+    currentPlayer=1;render();
+  }
+}
+
+newGame();
+</script>
+</body>
+</html>
